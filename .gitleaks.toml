@@ -1,0 +1,27 @@
+# mockingbird gitleaks configuration.
+#
+# Inherits defaults via [extend]; tightens detection on source files where
+# real provider credentials might leak. Example fixtures and HAR captures
+# may reference placeholder tokens (the inputs we generate mocks from
+# often include sample auth headers from the source API's docs), so those
+# trees are allowlisted.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documentation, example fixtures, and HAR captures may reference placeholder credentials"
+paths = [
+  # OpenAPI specs, HAR captures, and SDK source trees we use as adapter
+  # input fixtures may contain placeholder bearer tokens / api keys
+  # taken from the source API's published docs.
+  '''examples/.*\.(yaml|yml|json|har)$''',
+  # Markdown docs may reference upstream provider placeholder strings.
+  '''.*\.md$''',
+  # Test fixtures.
+  '''.*_test\.go$''',
+  # Golden files for adapter output (expected-ir) may include placeholder
+  # auth shape examples.
+  '''examples/.*/expected-ir/.*$''',
+  '''examples/.*/expected-handlers/.*$''',
+]

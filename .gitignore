@@ -1,0 +1,35 @@
+# Build artifacts (root-only — `mockingbird` is also a directory under
+# cmd/, so we anchor the pattern to repo root with a leading slash.)
+/mockingbird
+/cov.out
+/coverage.html
+
+# Generated output trees. `make clean` wipes generated/ entirely; we
+# never commit the emitted Docker/handlers/testcontainers trees from
+# real generation runs. Example fixtures (examples/<modality>/<api>/)
+# ARE committed because they're the round-trip golden files.
+/generated/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Local dev databases (some generated mocks may emit SQLite)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Secrets — also caught by gitleaks pre-commit hook
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+
+# Docker scratch
+*.tar
