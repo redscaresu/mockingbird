@@ -3,17 +3,52 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.25-blue.svg)](go.mod)
 
-**Generate a Docker mock + `testcontainers-go` module for any public HTTP API.**
+**Generate *stateful* Docker mocks + `testcontainers-go` modules for HTTP APIs
+where Prism falls down.**
 
 Point mockingbird at an OpenAPI spec, a recorded HTTP capture (HAR), or an
 SDK client, and it emits:
 
-- A self-contained **Docker image** that serves the API's wire shape locally.
-- A **`testcontainers-go` module** your Go tests consume directly — `Start()`,
-  `Endpoint()`, `Stop()`.
+- A self-contained **Docker image** that serves the API's wire shape locally
+  with **persistent state across requests** — POST a resource, GET it
+  back, DELETE cascades.
+- A **`testcontainers-go` module** your Go tests consume directly —
+  `Start()`, `Endpoint()`, `Stop()`.
 - An **auto-generated contract test suite** that pins every route, request
-  shape, response shape, status code, and idempotency claim the source
-  modality declares.
+  shape, response shape, status code, idempotency claim, *and stateful
+  round-trip behaviour* the source modality declares.
+
+## Why not just use Prism?
+
+If you only need static example responses from a complete OpenAPI spec,
+**use Prism** — it's mature, free, and we don't compete on that case.
+
+Mockingbird's wedge is the cases Prism can't handle:
+
+- **Stateful CRUD round-trip.** POST `/x` → GET `/x/{id}` returns the
+  *body you POSTed*, not the spec's example. Prism returns the example.
+- **Cascade behaviour.** DELETE parent → child resources transition
+  state correctly. Prism doesn't model FK relationships.
+- **State machines.** POST `/jobs` then GET returns `pending` for 2s
+  then `complete`. Prism returns the spec example on every call.
+- **Default-value derivation.** Redis endpoint port defaults to `6379`
+  if omitted. Prism doesn't synthesise defaults the spec doesn't
+  explicitly declare.
+- **APIs without specs.** HAR or SDK input. Prism is single-input
+  OpenAPI.
+- **Multi-modal reconciliation.** Same API described by *both* spec
+  and HAR — undocumented headers, error shapes the spec lies about,
+  default values the spec doesn't mention.
+
+The four sibling fakes ([mockway](https://github.com/redscaresu/mockway) /
+[fakegcp](https://github.com/redscaresu/fakegcp) /
+[fakeaws](https://github.com/redscaresu/fakeaws) /
+[fakegenesys](https://github.com/redscaresu/fakegenesys)) exist because
+running Prism against the published Scaleway / GCP / AWS / Genesys specs
+wouldn't have passed the Terraform provider validators that drive
+[infrafactory](https://github.com/redscaresu/infrafactory). Those provider
+validators require statefulness. Mockingbird generalises the hand-coded
+pattern those four arrived at.
 
 Sibling repos in the same family — each is a hand-built fake for one cloud;
 mockingbird is the generator that extracts the pattern those four converged on:
@@ -28,9 +63,12 @@ mockingbird is the generator that extracts the pattern those four converged on:
 ## Status
 
 **Pre-alpha — scaffold only.** S1 of the
-[founding arc plan](docs/plans/mockingbird-arc-plan.md) ships the repo
-layout, OSS-mature day-one files, and a CLI stub. Adapters (OpenAPI, HAR,
-SDK), codegen, container build, and the gauntlet land across S2–S10.
+[founding arc plan](docs/plans/mockingbird-arc-plan.md) shipped the repo
+layout, OSS-mature day-one files, and a CLI stub. S2 is the **kill-switch
+slice** — IR + OpenAPI adapter + LLM stateful augmentation, end-to-end
+against a small sibling-fake subset, with a stateful CRUD round-trip test
+that Prism objectively fails. If S2 doesn't ship green, the arc gets
+killed. S3–S10 deepen each layer and the gauntlet.
 
 The CLI accepts the eventual flag surface today and returns "not yet
 implemented" — useful as a contract for downstream wiring while the

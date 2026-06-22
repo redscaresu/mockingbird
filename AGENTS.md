@@ -13,11 +13,24 @@ If you're picking this repo up cold, read these in order before doing anything e
 
 ## Mission
 
-Mockingbird is a generator: given **any public HTTP API** described as an OpenAPI spec, a HAR capture, or an SDK client, mockingbird emits a runnable Docker mock + a `testcontainers-go` module that consuming tests use directly. Single binary, deterministic codegen with LLM-augmented business logic, write-once output.
+Mockingbird is a generator: given an OpenAPI spec, HAR capture, or SDK source tree, it emits a **stateful** runnable Docker mock + a `testcontainers-go` module. Single binary, LLM-augmented codegen, deterministic verification, write-once output.
 
-Unlike the four sibling fakes (which each *are* a mock for one cloud), mockingbird *generates* mocks. It is a meta-mock. The sibling fakes are the pattern this generator extracts and generalises.
+**Mission line (do not erode across slices)**: *generate stateful mocks for HTTP APIs where Prism falls down — APIs with weak / no spec, or with business logic the spec can't express.* The four sibling fakes exist because Prism wasn't enough; mockingbird generalises the pattern those four converged on.
 
 Default port for emitted mocks: `:9090` (configurable per-generation). Mockingbird itself is a CLI, not a server — no port.
+
+### Why not Prism? — decision recap, do not relitigate
+
+Reasonable people will ask "can't users just `npm i -g @stoplight/prism-cli` and get this for free?" For OpenAPI-only-stateless mocking, **yes, and that case is not in scope** — we defer to Prism and say so in the README. Mockingbird competes on:
+
+- **Stateful CRUD round-trip** — POST then GET returns the *POSTed* body, not the spec example.
+- **Cascade behaviour** — DELETE parent affects child resources.
+- **State machines** — resources progress `pending → ready → terminated` over time.
+- **Default-value derivation** — synthesised defaults the spec doesn't mention.
+- **No-spec APIs** — HAR or SDK input.
+- **Multi-modal reconciliation** — spec + HAR + SDK into one IR.
+
+If a slice's framing fits "Prism but in Go", push back. That's not what this is. Recorded in arc plan § "Why not Prism?" as the canonical version.
 
 ## Architecture
 
@@ -91,6 +104,10 @@ Inherited from the sibling fakes (S127 pattern). Every wire-shape invariant we w
 - `contract_audit_test.go` walks the source tree, collects the `CRITICAL[<id>]:` tags, and asserts every tag has a matching paired test. Empty-state pass is fine — coverage grows as invariants are added.
 
 This is how mockingbird's own correctness is CI-enforced. Generated mocks get their own emitted contract tests (see arc plan § "Deterministic verification harness").
+
+### Stateful by default
+
+Emitted mocks are stateful by default — that's the project's reason to exist (see "Why not Prism?" above). There is no `--stateless` flag and no plan to add one. If a feature would degrade emitted mocks toward Prism-equivalence (returning spec examples instead of POSTed bodies, dropping FK cascade tracking, removing state machines), reject it.
 
 ### Generated output is write-once
 
